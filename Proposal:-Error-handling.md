@@ -1,6 +1,14 @@
 # Error handling
 ## Problem
-A function, throughout its execution, could want to indicate an incomplete result / failure. Some languages use a special type to indicate this (eg. Rust's `Result` type), some languages return the error as a value (eg. Go, Zig), and some languages use a construct like Exceptions/Errors to subvert control flow (eg. Java, Javascript, Python).
+A function, throughout its execution, could want to indicate an incomplete result / failure. Some languages use a special type to indicate this (eg. Rust's `Result` type), some languages return the error as a value (eg. Go), and some languages use a construct like Exceptions/Errors to subvert control flow (eg. Java, Javascript, Python).
+
+## Prior art
+### The `Result` type (eg. Rust)
+The `Result<V, E>` type represents an enum of two cases: the _success_/`Ok` case (represented by a value of type `V`), and the _failure_/`Err` case (represented by a value of type `E`). 
+
+One upside to this is that, much like the `Error as a return value` option, it is really easy to see based on the return type of a function whether it can possibly fail, and also that errors are treated no differently than any other value in the language. To indicate that the function has failed, you would return `Err(theErrorValue)`; similarly to indicate a success, you would return `Ok(theSuccessValue)`.
+
+One downside to this enum-based approach is that it introduces a lot of additional machinery when dealing with return values. Other types in Abra, such as the Option type `T?`, behave a bit more ergonomically; a value of type `T` is also assignable to type `T?`. It would be nice if, for the sake of convenience, a value of type `T` were _also_ assignable to type `Result<T, _>` where `_` is a stand-in for _any_ error type.
 
 ## Proposal
 I think a healthy mix between the paradigms is the best approach, taking aspects from all three and doing some smart behind-the-scenes typechecking to make the experience feel smooth. Here we can outline this proposed experience.
