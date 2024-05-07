@@ -21,3 +21,7 @@ There are 3 main concepts with Iterators: the `next(self)` method, transformatio
 
 ## `next(self): T?`
 The core functionality of an Iterator is contained within the `next(self)` method, which either provides the next item in the Iterator (or `None` if the Iterator is exhausted).
+
+This is similar to the approach taken in many other languages, and is overall a very tidy way of representing this concept. It also allows for things like `forever(0)` which would create an `Iterator<Int>` that will keep producing a `0` no matter how many times its `next` method is called.
+
+## Transformations
