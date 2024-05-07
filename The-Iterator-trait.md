@@ -105,3 +105,215 @@ type Array<T> {
 }
 ```
 The `Array#iterator` method is what's used behind the scenes when an array is the subject of a for-loop, and it's also used in the Iterator-entrypoint methods as well (such as `map`, `filter`, etc). A similar thing applies to Set and Map as well.
+
+---
+### Full example
+<details>
+<summary>Noodling</summary>
+This is just the raw contents of my noodling around with concepts, not formatted or summarized at all
+
+```
+type Int {
+  func naturals(): Iterator<Int> = Int.countFrom(0)
+  func countFrom(start: Int, step = 1): Iterator<Int> = CountingIterator(start: start, step: step)
+}
+
+type CountingIterator : Iterator<Int> {
+  start: Int
+  step: Int = 1
+  count: Int = 0
+
+  func next(self): Int? {
+    val num = self.start + self.count
+    self.count += self.step
+    num
+  }
+}
+
+func range(start: Int, end: Int, stepBy = 1): Iterator<Int> = Int.countFrom(start, stepBy).takeWhile(n => n < end)
+
+type ForeverIterator<T> : Iterator<T> {
+  fn: () => T
+
+  func next(self): T? = self.fn()
+}
+
+trait Iterator<T> {
+  func next(self): T?
+
+  func forever<T>(fn: () => T): Iterator<T> = ForeverIterator(fn: fn)
+
+  func map<U>(self, fn: (T) => U): Iterator<U> = MappingIterator(self, fn)
+  func filter(self, fn: (T) => Bool): Iterator<T> = FilteringIterator(self, fn)
+  func reduce<U>(self, initial: U, fn: (U, T) => U): U = ...
+  func take(self, limit: Int): Iterator<T> = TakingIterator(self, limit)
+  func takeWhile(self, fn: (T) => Bool): Iterator<T> = ...
+  func skip(self, count: Int): Iterator<T> = SkippingIterator(self, count)
+  func skipWhile(self, fn: (T) => Bool): Iterator<T> = ...
+  func zip<U>(self, other: Iterator<U>): Iterator<ZipItem<T, U>> = ZippingIterator(self)
+
+  func all(self, fn: (T) => Bool): Bool {
+    while self.next() |item| {
+      if !fn(item) return false
+    }
+
+    true
+  }
+
+  func some(self, fn: (T) => Bool): Bool {
+    while self.next() |item| {
+      if fn(item) return true
+    }
+
+    false
+  }
+  
+  func none(self, fn: (T) => Bool): Bool {
+    while self.next() |item| {
+      if fn(item) return false
+    }
+
+    true
+  }
+
+  func collect<U>(self, collector: IteratorCollector<U>): U = collector.collect(self)
+
+  func groupBy<K>(self, keyFn: (T) => K): Map<K, T[]> = self.collect(GroupingCollector(keyFn))
+  func indexBy<K>(self, keyFn: (T) => K): Map<K, T> = self.toMap(keyFn, v => v)
+
+  func toArray(self): T[] = self.collect(ArrayCollector())
+  func toSet(self): Set<T> = self.collect(SetCollector())
+  func toMap<K, V>(self, mapKey: (T) => K, mapVal: (T) => V, onCollision: ((V, V) => V)? = None): Map<V, K> {
+    val onCollisionFn = onCollision ?: ((first, second) => first)
+    self.collect(MapCollector(mapKey, mapVal, onCollisionFn))
+  }
+}
+
+enum ZipItem<T, U> {
+  Left(t: T)
+  Right(u: U)
+  Both(t: T, u: U)
+}
+type ZippingIterator<T, U> : Iterator<ZipItem<T, U>> {
+  ...
+}
+
+trait IteratorCollector<I, O> {
+  func collect(self, iter: Iterator<I>): O
+}
+
+type GroupingCollector<T, K> : IteratorCollector<T, Map<K, T[]>> {
+  keyFn: (T) => K
+
+  func collect(self, iterator: Iterator<T>): Map<K, T[]> {
+    val map: Map<K, T[]> = {}
+    while iterator.next() |item| {
+      val key = self.keyFn(item)
+      if map[key] |group| {
+        group.push(item)
+      } else {
+        map[key] = [item]
+      }
+    }
+    map
+  }
+}
+
+type ArrayCollector<T> : IteratorCollector<T, T[]> {
+  func collect(self, iterator: Iterator<T>): T[] {
+    val items: T[] = []
+    while iterator.next() |item| items.push(item)
+    items
+  }
+}
+
+type SetCollector<T> : IteratorCollector<T, Set<T>> {
+  func collect(self, iterator: Iterator<T>): Set<T> {
+    val items: Set<T> = #{}
+    while iterator.next() |item| items.insert(item)
+    items
+  }
+}
+
+type MapCollector<T, K, V> : IteratorCollector<T, Map<K, V>> {
+  keyFn: (T) => K
+  valFn: (T) => V
+  onCollision: (V, V) => V
+
+  func collect(self, iterator: Iterator<T>): Map<K, V> {
+    val items: Map<K, V> = {}
+    while iterator.next() |item| {
+      val k = self.keyFn(item)
+      val v = self.valFn(item)
+      if items[k] |orig| {
+        items[k] = self.onCollision(orig, v)
+      } else {
+        items[k] = v
+      }
+    }
+    items
+  }
+}
+
+func sum(nums: Iter<Int>): Int = nums.reduce(0, (acc, i) => acc + i)
+func sum(nums: Int...): Int = nums.reduce(0, (acc, i) => acc + i)
+
+type Array<T> {
+  ...
+
+  func iterator(self): Iterator<T> = ArrayIterator(array: self)
+  func map<U>(self, fn: (T) => U): Iterator<U> = self.iterator().map(fn)
+  func filter(self, fn: (T) => Bool): Iterator<T> = self.iterator().filter(fn)
+  ...
+}
+
+type ArrayIterator<T> : Iterator<T> {
+  array: T[]
+  idx: Int = 0
+
+  func next(self): T? {
+    if self.array[self.idx] |item| item else None
+  }
+}
+
+type MappingIterator<T, U> : Iterator<U> {
+  inner: Iterator<T>
+  fn: (T) => U
+
+  func next(self): U? = if inner.next() |item| fn(item) else None
+}
+
+type FilteringIterator<T> : Iterator<T> {
+  inner: Iterator<T>
+  fn: (T) => Bool
+
+  func next(self): T? {
+    if inner.next() |item| {
+      var it: T? = item
+      while !!it && !self.fn(it) {
+        it = inner.next()
+      }
+      it
+    } else {
+      None
+    }
+  }
+}
+
+type TakingIterator<T> : Iterator<T> {
+  inner: Iterator<T>
+  limit: Int
+  count: Int = 0
+
+  func next(self): T? {
+    if self.count >= limit {
+      None
+    } else {
+      self.count += 1
+      self.inner.next()
+    }
+  }
+}
+```
+
+</details>
