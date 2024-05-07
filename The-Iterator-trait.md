@@ -40,4 +40,68 @@ it.next() // 123
 ```
 
 ## Transformations
-Common transformation operators on Iterators are `map` and `filter`
+There are common transformation operators on Iterators are `map` and `filter`, and others as well. Each of these can be represented as a `type` which conforms to the `Iterator` trait, wrapping a parent Iterator and providing additional functionality in its `next()` method. These operations can then be chained so that when the top-level `next()` method gets called, the logic cascades through the whole chain. For example, consider the `map` and `filter` operations:
+```
+trait Iterator<T> {
+  func next(self): T?
+
+  func map<U>(self, fn: (T) => U): Iterator<U> = MappingIterator(self, fn)
+  func filter(self, fn: (T) => Bool): Iterator<T> = FilteringIterator(self, fn)
+  ...
+}
+
+type MappingIterator<T, U> : Iterator<U> {
+  inner: Iterator<T>
+  fn: (T) => U
+
+  func next(self): U? = if inner.next() |item| fn(item) else None
+}
+
+type FilteringIterator<T> : Iterator<T> {
+  inner: Iterator<T>
+  fn: (T) => Bool
+
+  func next(self): T? {
+    if inner.next() |item| {
+      var it: T? = item
+      while !!it && !self.fn(it) {
+        it = inner.next()
+      }
+      it
+    } else {
+      None
+    }
+  }
+}
+
+val iter = [1, 2, 3, 4]
+  .map(x => x * 2)
+  .filter(x => x < 5)
+  .map(x => x.toString())
+
+iter.next() // "2"
+iter.next() // "4"
+iter.next() // None
+```
+
+The only piece missing from what's been mentioned here so far is how the initial `Array#map` method works. The methods on Arrays/Sets/Maps are often the entrypoint into the Iterator chain, and can also be accomplished using types which conform to the `Iterator` trait. For example, with Arrays:
+```
+type ArrayIterator<T> : Iterator<T> {
+  array: T[]
+  idx: Int = 0
+
+  func next(self): T? {
+    if self.array[self.idx] |item| item else None
+  }
+}
+
+type Array<T> {
+  ...
+
+  func iterator(self): Iterator<T> = ArrayIterator(array: self)
+  func map<U>(self, fn: (T) => U): Iterator<U> = self.iterator().map(fn)
+  func filter(self, fn: (T) => Bool): Iterator<T> = self.iterator().filter(fn)
+  ...
+}
+```
+The `Array#iterator` method is what's used behind the scenes when an array is the subject of a for-loop, and it's also used in the Iterator-entrypoint methods as well (such as `map`, `filter`, etc). A similar thing applies to Set and Map as well.
