@@ -108,9 +108,10 @@ The `Array#iterator` method is what's used behind the scenes when an array is th
 
 ---
 ### Full example
+This is just the raw contents of my noodling around with concepts, not formatted or summarized at all
+
 <details>
 <summary>Noodling</summary>
-This is just the raw contents of my noodling around with concepts, not formatted or summarized at all
 
 ```
 type Int {
