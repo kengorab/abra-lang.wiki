@@ -1,6 +1,6 @@
 # `Iterator<T>`
 
-This requires the concept of a `trait` to be introduced to the language, which is not yet a thing.
+This requires the concept of a `trait` to be introduced to the language, which is not yet a thing. I explore ideas on traits in [this doc](https://github.com/kengorab/abra-lang/wiki/Traits).
 
 ---
 
