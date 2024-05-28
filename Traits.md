@@ -1,4 +1,4 @@
-# Basic traits
+# Basic usage
 A "trait" is a way to define behavior or attributes that are meant to be shared across different datatypes. This is basically like an `interface` in other languages. We do not have inheritance per se in Abra because Abra is not necessarily an object-oriented language.
 
 A trait is defined using the `trait` keyword, and can include method definitions. These methods can be static methods or instance methods, and these methods can also have default implementations.
