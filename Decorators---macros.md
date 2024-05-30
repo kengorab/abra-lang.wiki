@@ -68,3 +68,74 @@ export type File { ... }
 //     ^^^^
 // Error, decorator @CBinding cannot be applied to a type
 ```
+
+## Macros?
+Another potential application of decorators is to allow for compile-time code transformation/generation. A good example of this would be serializing/deserializing to/from json. Consider the following example:
+<details>
+<summary><code>json</code> module</summary>
+
+```
+export enum JsonValue {
+  Null
+  Boolean(value: Bool)
+  String(value: String)
+  Number(value: Float)
+  Array(items: JsonValue[])
+  Object(items: Map<String, JsonValue>)
+}
+
+export trait JsonSerialize {
+  func toJson(self): JsonValue
+}
+
+export trait JsonDeserialize {
+  func fromJson(json: JsonValue): Self
+}
+```
+</details>
+
+```
+import JsonSerialize, JsonDeserialize, JsonValue from "json"
+
+type Person : JsonSerialize, JsonDeserialize {
+  firstName: String
+  lastName: String
+
+  trait func toJson(self): JsonValue = JsonValue.Object(...)
+  trait func fromJson(json: JsonValue): Self = Person(...)
+}
+```
+
+There's a lot of boilerplate that needs to be written in order to facilitate json serialization/deserialization, most of which can be fairly easily determined at compile-time based on the structure of the type. Imagine such a decorator existed, what would it need to do?
+```
+// `json` module
+decorator Jsonify : TypeDecorator {
+  ???
+}
+
+// user-defined module
+import Jsonify from "json"
+
+@Jsonify
+type Person {
+  firstName: String
+  lastName: String
+}
+```
+There are several things that this macro would need to do:
+1. Add conformances of `Person` to the `JsonSerialize` and `JsonDeserialize` traits
+2. Generate the appropriate `toJson` and `fromJson` methods to satisfy those traits
+3. Verify that the fields of the type also satisfy those traits, *or else surface a typechecker error*
+
+I'm imagining a mechanism for the decorator-specific traits to have potentially-overrideable methods in order to allow for "macro"-like behavior, but I want to do it in as type-safe a way as I can. There are a few options.
+
+### Using strings
+There could be a method on the `TypeDecorator` trait which would allow for augmentations to the type.
+```
+decorator Jsonify : TypeDecorator {
+  trait func augment(self, meta: TypeMetadata): String {
+    "extend ${meta.typeName} : JsonSerialize {" +
+    "  trait func toJson(self): JsonValue = "+
+    "}"
+  }
+}
