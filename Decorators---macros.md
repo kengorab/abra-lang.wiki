@@ -1,5 +1,6 @@
 Abra already has decorators to some extent used throughout the prelude and standard library, to denote bindings to external functions (`@CBinding`), functions which are implemented natively within the compiler (`@Intrinsic`), as well as functions which do not yet have an implementation (`@Stub`, although that one will dwindle in usage once I fully implement all standard library methods).
 
+## Definition and usage
 It would be useful to have some kind of way of defining decorators in user-space, as well as providing some manner of type-safety around them. For example, the `@CBinding` decorator above could be declared like
 ```
 decorator CBinding {
@@ -32,3 +33,38 @@ This would mean that the only valid expressions for decorator arguments are:
 - boolean literals (`true`, `false`)
 - tuple literals (`(0, true)`, `(-123, ("a", true))`)
 - arrays of any valid such expressions (`["a", "b"]`, `[[1, 2], [3]]`, `[(0, true), (1, false)]`)
+
+## Scoping
+There's nothing preventing someone from using the `@CBinding` decorator on a type, for example:
+```
+import CBinding from "./whatever"
+
+@CBinding(name: "FILE")
+export type File { ... }
+```
+
+Ideally, this should result in a typechecker error and there should be some way to indicate when defining a decorator the ways in which it is intended to be used. One way to do this would be to leverage the concept of traits and have special-purpose traits pre-defined which represent the various valid locations that decorators could belong.
+```
+trait FunctionDecorator {}
+trait TypeDecorator {}
+trait FieldDecorator {}
+trait EnumDecorator {}
+trait EnumVariantDecorator {}
+...
+```
+Then, when defining the `@CBinding` decorator, it can conform to the `FunctionDecorator` trait:
+```
+decorator CBinding : FunctionDecorator {
+  name: String
+}
+```
+
+These traits are special traits that would be recognized by the compiler, and allow the user to have more fine-grained control over how decorators are meant to be used. For example, the following code would now properly fail to typecheck:
+```
+import CBinding from "./whatever"
+
+@CBinding(name: "FILE")
+export type File { ... }
+//     ^^^^
+// Error, decorator @CBinding cannot be applied to a type
+```
