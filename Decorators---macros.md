@@ -133,9 +133,19 @@ I'm imagining a mechanism for the decorator-specific traits to have potentially-
 There could be a method on the `TypeDecorator` trait which would allow for augmentations to the type.
 ```
 decorator Jsonify : TypeDecorator {
-  trait func augment(self, meta: TypeMetadata): String {
+  trait func augment(self, meta: TypeMetadata): Result<String, DecoratorError> {
+    val lines: String[] = []
+    for field in meta.fields {
+      if !field.typeMeta.conformsTo("JsonSerialize") return Err(DecoratorError(...))
+      lines.push("items[\"${field.name}\"] = self.${field.name}.toJson()")
+    }
+
     "extend ${meta.typeName} : JsonSerialize {" +
-    "  trait func toJson(self): JsonValue = "+
+    "  trait func toJson(self): JsonValue {"+
+    "    val items: Map<String, JsonValue> = {}" +
+    lines.join("\n") +
+    "  return Json.Object(items)" +
+    "  }" +
     "}"
   }
 }
