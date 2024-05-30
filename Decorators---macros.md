@@ -149,3 +149,50 @@ decorator Jsonify : TypeDecorator {
     "}"
   }
 }
+```
+
+### Using enums
+The main idea here is that, rather than providing a String which basically gets injected into the source file, there could be a well-defined list of "augmentation operations" that decorator methods could return. Then, the engine that is executing the macros can apply those augmentations in a well-defined way. For example:
+```
+decorator Json : TypeDecorator {
+  func augmentTypeDeclaration(self, typeMeta: TypeMetadata): Result<Augmentation[], DecoratorError> {
+    val augmentations: Augmentation[] = []
+    val jsonModuleImportName = "json_${randomString()}"
+    agumentations.push(Augmentation.ModuleAugmentation(ModuleAugmentation.AddImport(module: "json", alias: jsonModuleImportName)))
+
+    augmentations.push(Augmentation.TypeAugmentation(TypeAugmentation.AddTraitConformance("$jsonModuleImportName.JsonSerialize")))
+    augmentations.push(Augmentation.TypeAugmentation(TypeAugmentation.AddTraitConformance("$jsonModuleImportName.JsonDeserialize")))
+
+    Ok(augmentations)
+  }
+
+  func augmentTypeDefinition(self, typeMeta: TypeMetadata): Result<Augmentation[], DecoratorError> {
+    val augmentations: Augmentation[] = []
+    val jsonModuleImportName = "json_${randomString()}"
+    agumentations.push(Augmentation.ModuleAugmentation(ModuleAugmentation.AddImport(module: "json", alias: jsonModuleImportName)))
+
+    val toJsonMethodBuilder = FunctionBuilder(name: "toJson", isInstanceMethod: true, returnType: "$jsonModuleImportName.JsonValue")
+    toJsonMethodBuilder.addCode("val items: Map<String, $jsonModuleImportName.JsonValue> = {}")
+    for field in typeMeta.fields {
+      if !field.typeMetadata.conformsToTrait("$jsonModuleImportName.JsonSerialize") {
+        return Err(DecoratorError(
+          location: field.location,
+          message: "Field ${field.name} has type ${field.typeMetadata.repr()}, which does not conform to the JsonSerialize trait"
+        ))
+      }
+      val name = if field.getDecorator<JsonName>("JsonName") |dec| dec.name else field.name
+      toJsonMethodBuilder.addCode("items[$name] = self.$name.toJson()")
+    }
+    toJsonMethodBuilder.addCode("return $jsonModuleImportName.JsonValue.Object(items)")
+    augmentations.push(Augmentation.TypeAugmentation(TypeAugmentation.AddInstanceMethod(toJsonMethodBuilder.build())))
+
+    val fromJsonMethodBuilder = FunctionBuilder(name: "fromJson", isInstanceMethod: false, returnType: "Self")
+    fromJsonMethodBuilder.addParameter(name: "json", typeDesc: "$jsonModuleImportName.JsonValue")
+    // ...
+    augmentations.push(Augmentation.TypeAugmentation(TypeAugmentation.AddStaticMethod(fromJsonMethodBuilder.build())))
+
+    Ok(augmentations)
+  }
+}
+```
+There's a lot more room to maneuver in this space, but also it's a lot more difficult to get it right.
